@@ -84,4 +84,6 @@ app.MapGet("/api/clip/{id:guid}", (Guid id) =>
 
 app.Run();
 
-record ScanRequest(string? Folder);\nrecord BackupRequest(string SourceFolder, string DestinationRoot);\nrecord EraseRequest(string SourceFolder, string BackupFolder);
+record ScanRequest(string? Folder);
+record BackupRequest(string SourceFolder, string DestinationRoot);
+record EraseRequest(string SourceFolder, string BackupFolder);
