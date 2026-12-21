@@ -245,3 +245,35 @@ input:focus, select:focus { border-color: #779be5; box-shadow: 0 0 0 3px #789be5
   .timeline-controls { align-items: stretch; width: 100%; }
   .day-stepper { justify-content: space-between; }
 }
+
+.filters #timeFrom, .filters #timeTo { min-width: 96px; width: 100px; font-family: Consolas, monospace; }
+.backup-panel { margin: 14px 0 20px; padding: 16px; border: 1px solid #2b333e; border-radius: 11px; background: #181e26; }
+.backup-heading h2 { margin: 6px 0 4px; font-size: 16px; }
+.backup-heading p { margin: 0 0 15px; color: #909cab; font-size: 11px; }
+.backup-destination label, .archive-row label { display: block; margin-bottom: 7px; color: #aeb9c7; font-size: 11px; font-weight: 650; }
+.backup-controls { display: flex; gap: 8px; }
+.backup-controls input { flex: 1; min-width: 140px; font-family: Consolas, monospace; }
+#startBackup { min-height: 42px; padding: 0 13px; border: 1px solid #8fb0fa; border-radius: 8px; color: #111827; background: #a9c2ff; font-size: 11px; font-weight: 700; }
+#startBackup:disabled { opacity: .55; cursor: wait; }
+.backup-progress { margin-top: 13px; }
+.backup-progress[hidden] { display: none; }
+.progress-copy { display: flex; justify-content: space-between; gap: 10px; color: #aeb9c7; font-size: 10px; }
+.progress-copy strong { color: #e6ebf2; font-weight: 650; }
+#backupProgress { display: block; width: 100%; height: 8px; margin-top: 8px; accent-color: #8eaff7; }
+.archive-row { display: grid; grid-template-columns: minmax(170px, 1fr) auto auto; align-items: end; gap: 8px; margin-top: 14px; }
+.archive-row label { grid-column: 1 / -1; margin: 0; }
+.archive-row select { min-width: 100px; }
+.danger { min-height: 42px; padding: 0 12px; border: 1px solid #9b5355; border-radius: 8px; color: #ffdfe0; background: #482629; font-size: 10px; font-weight: 700; }
+.danger:hover:not(:disabled) { border-color: #c16b70; background: #5a2b2e; }
+.danger:disabled { opacity: .4; cursor: not-allowed; }
+.safe-eject-check { display: flex; align-items: center; gap: 8px; margin-top: 12px; color: #aeb9c7; font-size: 10px; }
+.safe-eject-check input { width: 15px; height: 15px; accent-color: #8eaff7; }
+.backup-note { margin: 9px 0 0; color: #858f9d; font-size: 10px; line-height: 1.5; }
+@media (max-width: 740px) {
+  .backup-controls { flex-wrap: wrap; }
+  .backup-controls input { flex-basis: 100%; }
+  .archive-row { grid-template-columns: 1fr 1fr; }
+  .archive-row label, .archive-row select { grid-column: 1 / -1; }
+  .archive-row button { min-width: 0; padding: 0 8px; }
+  .filters #timeFrom, .filters #timeTo { min-width: 0; width: 100%; }
+}
