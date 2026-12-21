@@ -93,19 +93,41 @@ static Clip? TryReadClip(string path)
     var camera = name[(firstUnderscore + 1)..lastUnderscore];
     if (string.IsNullOrWhiteSpace(camera)) return null;
 
-    var monthFolder = Directory.GetParent(path)?.Name ?? "";
-    var pieces = monthFolder.Split('-');
-    if (pieces.Length != 2 || pieces[0].Length != 2 ||
-        !int.TryParse(pieces[0], out var year) || !int.TryParse(pieces[1], out var month))
-        return null;
-
+    // Current Blink local storage uses blink/YY-MM/YY-MM-DD/HH-mm-ss_Camera_Id.mp4.
+    // Keep support for the earlier YY-MM/DD-HH-mm-ss_Camera_Id.mp4 layout too.
+    var dateFolder = Directory.GetParent(path)?.Name ?? "";
+    var dateParts = dateFolder.Split('-');
     var timeParts = timePart.Split('-');
-    if (timeParts.Length != 4 ||
-        !int.TryParse(timeParts[0], out var day) ||
-        !int.TryParse(timeParts[1], out var hour) ||
-        !int.TryParse(timeParts[2], out var minute) ||
-        !int.TryParse(timeParts[3], out var second))
+    int year, month, day, hour, minute, second;
+
+    if (dateParts.Length == 3 &&
+        dateParts[0].Length == 2 &&
+        int.TryParse(dateParts[0], out year) &&
+        int.TryParse(dateParts[1], out month) &&
+        int.TryParse(dateParts[2], out day) &&
+        timeParts.Length == 3 &&
+        int.TryParse(timeParts[0], out hour) &&
+        int.TryParse(timeParts[1], out minute) &&
+        int.TryParse(timeParts[2], out second))
+    {
+        // Parsed current date-folder layout.
+    }
+    else if (dateParts.Length == 2 &&
+             dateParts[0].Length == 2 &&
+             int.TryParse(dateParts[0], out year) &&
+             int.TryParse(dateParts[1], out month) &&
+             timeParts.Length == 4 &&
+             int.TryParse(timeParts[0], out day) &&
+             int.TryParse(timeParts[1], out hour) &&
+             int.TryParse(timeParts[2], out minute) &&
+             int.TryParse(timeParts[3], out second))
+    {
+        // Parsed earlier month-folder layout.
+    }
+    else
+    {
         return null;
+    }
 
     year += year >= 70 ? 1900 : 2000;
     if (!DateTime.TryParseExact(
@@ -118,7 +140,6 @@ static Clip? TryReadClip(string path)
 
     return new Clip(Guid.Empty, camera, recordedAtUtc, Path.GetFileName(path));
 }
-
 static string GetPage() => """
 <!doctype html>
 <html lang="en">
