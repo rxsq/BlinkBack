@@ -195,9 +195,11 @@ async function eraseBackedUpClips() {
     });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || 'Could not erase clips.');
+    await scan();
+    safeUsbCheckbox.checked = false;
+    updateEraseButton();
     status.textContent = 'Erased ' + result.fileCount.toLocaleString() +
       ' clips after verifying the PC backup. The archive is still available.';
-    await scan();
   } catch (error) {
     status.textContent = error.message;
   } finally {
