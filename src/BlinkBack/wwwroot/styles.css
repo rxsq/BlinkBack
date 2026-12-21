@@ -86,3 +86,55 @@ input:focus, select:focus { border-color: #779be5; box-shadow: 0 0 0 3px #789be5
   .pagination { gap: 10px; }
   .pagination button { padding: 0 11px; }
 }
+
+.result-tools { display: flex; align-items: center; gap: 18px; }
+.view-switch { display: flex; padding: 3px; border: 1px solid #303944; border-radius: 9px; background: #151a21; }
+.view-button { padding: 7px 11px; border: 0; border-radius: 6px; color: #9da8b6; background: transparent; font-size: 11px; font-weight: 700; }
+.view-button.active { color: #e7edfa; background: #2a3543; }
+.feed.feed-mode { display: block; max-width: 850px; margin: 0 auto; position: relative; }
+.feed.feed-mode::before { content: ""; position: absolute; left: 15px; top: 48px; bottom: 28px; width: 1px; background: #34404e; }
+.day-heading { position: relative; display: flex; align-items: center; gap: 12px; margin: 20px 0 12px; color: #edf1f6; font-size: 13px; font-weight: 750; }
+.day-heading:first-child { margin-top: 4px; }
+.day-heading::before { content: ""; z-index: 1; width: 9px; height: 9px; margin-left: 11px; border: 2px solid #11151b; border-radius: 50%; background: #85aaf4; box-shadow: 0 0 0 1px #85aaf4; }
+.day-heading time { color: #9ba6b4; font-size: 11px; font-weight: 500; }
+.clip-card { position: relative; overflow: visible; margin: 0 0 12px 42px; border: 1px solid #2b333e; border-radius: 11px; background: #191f27; }
+.clip-card::before { content: ""; position: absolute; left: -32px; top: 24px; width: 7px; height: 7px; border: 2px solid #11151b; border-radius: 50%; background: #8f9cad; box-shadow: 0 0 0 1px #526071; }
+.event-row { display: flex; align-items: stretch; }
+.preview-shell { position: relative; flex: 0 0 230px; overflow: hidden; aspect-ratio: 16 / 9; border-radius: 10px 0 0 10px; background: #0b0e12; }
+.clip-thumb, .event-video { display: block; width: 100%; height: 100%; object-fit: cover; background: #0b0e12; }
+.clip-thumb { opacity: 0; transition: opacity .18s ease; }
+.preview-shell.is-ready .clip-thumb { opacity: 1; }
+.thumb-skeleton { position: absolute; inset: 0; display: grid; place-items: center; color: #6d7885; background: linear-gradient(135deg, #202630, #12161c); font-size: 11px; }
+.preview-shell.is-ready .thumb-skeleton { display: none; }
+.preview-shell.is-error .thumb-skeleton { color: #98a3b0; }
+.play-preview { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: grid; place-items: center; width: 38px; height: 38px; border: 1px solid #ffffff9c; border-radius: 50%; color: #fff; background: #10151bbd; cursor: pointer; opacity: .86; }
+.play-preview:hover { opacity: 1; background: #26364ee8; }
+.event-video { position: absolute; inset: 0; }
+.event-details { display: flex; flex: 1; flex-direction: column; justify-content: center; min-width: 0; padding: 16px 18px; }
+.event-meta { display: flex; align-items: center; gap: 9px; color: #9ba6b4; font-size: 11px; }
+.event-badge { padding: 4px 7px; border: 1px solid #3b4b63; border-radius: 999px; color: #b8ceff; background: #243249; font-size: 9px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.event-details h3 { overflow: hidden; margin: 10px 0 4px; color: #f1f4f8; font-size: 16px; text-overflow: ellipsis; white-space: nowrap; }
+.event-details p { margin: 0; color: #8d98a6; font-size: 11px; }
+.feed.grid-mode { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; max-width: none; margin: 0; }
+.grid-mode::before { display: none; }
+.grid-mode .day-heading { grid-column: 1 / -1; margin: 16px 0 0; }
+.grid-mode .clip-card { margin: 0; overflow: hidden; }
+.grid-mode .clip-card::before { display: none; }
+.grid-mode .event-row { display: block; }
+.grid-mode .preview-shell { width: 100%; aspect-ratio: 16 / 9; border-radius: 10px 10px 0 0; }
+.grid-mode .event-details { padding: 12px 14px 14px; }
+.grid-mode .event-details h3 { margin-top: 8px; }
+@media (max-width: 850px) {
+  .feed.grid-mode { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  .result-tools { align-items: start; flex-direction: column; gap: 12px; }
+  .feed.grid-mode { grid-template-columns: 1fr; }
+  .feed.feed-mode { max-width: none; }
+  .feed.feed-mode .clip-card { margin-left: 35px; }
+  .feed.feed-mode::before { left: 12px; }
+  .feed.feed-mode .clip-card::before { left: -28px; }
+  .feed.feed-mode .event-row { display: block; }
+  .feed.feed-mode .preview-shell { width: 100%; aspect-ratio: 16 / 9; border-radius: 10px 10px 0 0; }
+  .feed.feed-mode .event-details { padding: 12px 14px; }
+}
