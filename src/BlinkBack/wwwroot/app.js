@@ -56,6 +56,13 @@ const thumbnailObserver = new IntersectionObserver(entries => {
 
 scanButton.addEventListener('click', scan);
 findDriveButton.addEventListener('click', findDrive);
+startBackupButton.addEventListener('click', startBackup);
+document.querySelector('#refreshBackups').addEventListener('click', refreshBackups);
+archiveSelect.addEventListener('change', updateEraseButton);
+openArchiveButton.addEventListener('click', openArchive);
+eraseClipsButton.addEventListener('click', eraseBackedUpClips);
+safeUsbCheckbox.addEventListener('change', updateEraseButton);
+backupFolder.addEventListener('change', refreshBackups);
 folderInput.addEventListener('keydown', event => { if (event.key === 'Enter') scan(); });
 cameraSelect.addEventListener('change', () => loadTimeline());
 dateSelect.addEventListener('change', () => loadTimeline());
