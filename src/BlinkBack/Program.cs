@@ -35,6 +35,9 @@ app.MapPost("/api/scan", (ScanRequest request) =>
 app.MapGet("/api/clips", (string? camera, string? date, int? page) =>
     Results.Ok(index.GetPage(camera, date, page ?? 1)));
 
+app.MapGet("/api/timeline", (string date, string? camera) =>
+    Results.Ok(index.GetTimeline(date, camera)));
+
 app.MapGet("/api/clip/{id:guid}", (Guid id) =>
 {
     var path = index.GetFilePath(id);
