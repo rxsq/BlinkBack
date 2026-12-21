@@ -640,6 +640,7 @@ function endTimelineDrag(event) {
   dragCurrent = null;
   if (end - start >= 5) {
     ignoreTimelineClick = true;
+    window.setTimeout(() => { ignoreTimelineClick = false; }, 250);
     timeFrom.value = formatTimeInput(start);
     timeTo.value = formatTimeInput(Math.min(1439, end));
     viewStart = start;
@@ -714,7 +715,8 @@ function panTimeline(direction) {
 function parseTime(value) {
   if (!value) return null;
   const parts = value.split(':').map(Number);
-  if (parts.length !== 2 || !Number.isFinite(parts[0]) || !Number.isFinite(parts[1])) return null;
+  if (parts.length !== 2 || !Number.isInteger(parts[0]) || !Number.isInteger(parts[1]) ||
+      parts[0] < 0 || parts[0] > 23 || parts[1] < 0 || parts[1] > 59) return null;
   return parts[0] * 60 + parts[1];
 }
 function minuteOfDay(date) {
