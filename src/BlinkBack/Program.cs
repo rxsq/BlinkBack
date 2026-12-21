@@ -119,9 +119,6 @@ static Clip? TryReadClip(string path)
     return new Clip(Guid.Empty, camera, recordedAtUtc, Path.GetFileName(path));
 }
 
-record ScanRequest(string? Folder);
-record Clip(Guid Id, string Camera, DateTime RecordedAtUtc, string FileName);
-
 const string Page = """
 <!doctype html>
 <html lang="en">
@@ -272,3 +269,6 @@ const string Page = """
 </body>
 </html>
 """;
+
+record ScanRequest(string? Folder);
+record Clip(Guid Id, string Camera, DateTime RecordedAtUtc, string FileName);
