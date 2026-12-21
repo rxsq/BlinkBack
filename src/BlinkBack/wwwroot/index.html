@@ -4,33 +4,24 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#11151b">
-  <title>BlinkBack — Blink clip library</title>
+  <title>BlinkBack — event playback</title>
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
   <header class="topbar">
     <a class="brand" href="/" aria-label="BlinkBack home">
       <span class="brand-mark">↶</span>
-      <span><strong>BlinkBack</strong><small>Local clip library</small></span>
+      <span><strong>BlinkBack</strong><small>Local NVR playback</small></span>
     </a>
     <div class="drive-status" id="driveStatus"><span class="status-dot"></span><span>Looking for Blink USB…</span></div>
   </header>
 
   <main>
-    <section class="intro">
-      <div>
-        <p class="eyebrow">YOUR CAMERA HISTORY</p>
-        <h1>Find the moment.</h1>
-        <p class="subtitle">Browse motion clips stored on your Blink USB drive.</p>
-      </div>
-      <button class="secondary" id="findDrive" type="button">Find USB drive</button>
-    </section>
-
-    <section class="source-card">
-      <label for="folder">Blink folder</label>
+    <section class="source-card source-compact">
       <div class="source-controls">
         <input id="folder" type="text" value="E:\blink" spellcheck="false" aria-label="Blink folder path">
-        <button id="scan" type="button">Scan clips <span aria-hidden="true">→</span></button>
+        <button id="scan" type="button">Scan clips</button>
+        <button class="secondary" id="findDrive" type="button">Find USB drive</button>
       </div>
       <p id="status" class="status" role="status">Connect your USB drive to scan its clips.</p>
     </section>
@@ -41,29 +32,78 @@
           <label>Camera
             <select id="camera"><option value="">All cameras</option></select>
           </label>
-          <label>Date
-            <select id="date"><option value="">All dates</option></select>
+          <label>Recording date
+            <select id="date"><option value="">Choose date</option></select>
           </label>
         </div>
-        <div class="result-tools">
-          <div class="result-summary">
-            <strong id="resultCount">0 events</strong>
-            <span>Motion events · newest first</span>
-          </div>
-          <div class="view-switch" role="group" aria-label="Timeline layout">
-            <button class="view-button active" id="feedView" type="button" aria-pressed="true">Feed</button>
-            <button class="view-button" id="gridView" type="button" aria-pressed="false">Grid</button>
-          </div>
+        <div class="result-summary">
+          <strong id="resultCount">0 events</strong>
+          <span id="selectedDateLabel">Select a day to review events</span>
         </div>
       </div>
 
-      <div id="feed" class="feed" aria-live="polite"></div>
+      <div class="playback-layout">
+        <section class="monitor-panel" aria-label="Selected event playback">
+          <div class="panel-heading">
+            <span class="section-kicker">EVENT PLAYBACK</span>
+            <span id="selectedCameraLabel">Select an event</span>
+          </div>
+          <div class="player-frame">
+            <video id="player" controls playsinline preload="metadata" hidden></video>
+            <div id="playerPlaceholder">
+              <span class="placeholder-play">▶</span>
+              <span>Choose a motion event to play</span>
+            </div>
+          </div>
+          <div class="selected-event">
+            <div>
+              <div id="selectedTime" class="selected-time">No event selected</div>
+              <h2 id="selectedCamera">Select an event</h2>
+            </div>
+            <div class="event-stepper">
+              <button class="secondary" id="previousEvent" type="button" aria-label="Previous event">←</button>
+              <span id="eventPosition">— / —</span>
+              <button class="secondary" id="nextEvent" type="button" aria-label="Next event">→</button>
+            </div>
+          </div>
+        </section>
 
-      <nav class="pagination" aria-label="Clip pages">
-        <button class="secondary" id="previous" type="button">← Previous</button>
-        <span id="pageLabel">Page 1 of 1</span>
-        <button class="secondary" id="next" type="button">Next →</button>
-      </nav>
+        <aside class="events-panel" aria-label="Events for selected day">
+          <div class="panel-heading">
+            <span class="section-kicker">MOTION EVENTS</span>
+            <span id="eventListRange"></span>
+          </div>
+          <div id="eventList" class="event-list"></div>
+          <div class="list-pager">
+            <button class="secondary" id="previousList" type="button">←</button>
+            <span id="listPageLabel">Page 1 of 1</span>
+            <button class="secondary" id="nextList" type="button">→</button>
+          </div>
+        </aside>
+      </div>
+
+      <section class="timeline-panel" aria-label="24 hour event timeline">
+        <div class="timeline-heading">
+          <div>
+            <span class="section-kicker">DAY TIMELINE</span>
+            <p>Click a marked time to jump to the nearest event.</p>
+          </div>
+          <div class="day-stepper">
+            <button class="secondary" id="earlierDay" type="button">← Earlier</button>
+            <button class="secondary" id="laterDay" type="button">Later →</button>
+          </div>
+        </div>
+        <div class="timeline-wrap">
+          <canvas id="timelineCanvas" height="74" aria-label="Click the timeline to select a nearby event"></canvas>
+          <div class="timeline-hours" aria-hidden="true">
+            <span>12 AM</span><span>3 AM</span><span>6 AM</span><span>9 AM</span><span>12 PM</span><span>3 PM</span><span>6 PM</span><span>9 PM</span><span>12 AM</span>
+          </div>
+        </div>
+        <div class="timeline-foot">
+          <span><i class="legend-event"></i> Motion activity</span>
+          <span id="timelineCount">No events loaded</span>
+        </div>
+      </section>
     </section>
   </main>
   <script src="/app.js"></script>
