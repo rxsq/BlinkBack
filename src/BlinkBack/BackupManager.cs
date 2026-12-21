@@ -75,7 +75,8 @@ sealed class BackupManager
                 clipFolder,
                 manifest.CreatedUtc,
                 manifest.FileCount,
-                manifest.TotalBytes));
+                manifest.TotalBytes,
+                manifest.SourceFolder));
         }
         return backups.OrderByDescending(item => item.CreatedUtc).ToArray();
     }
@@ -253,7 +254,7 @@ sealed class BackupManager
 }
 
 record BackupJobSnapshot(Guid Id, string Status, string Message, int FilesCopied, int TotalFiles, long BytesCopied, long TotalBytes, string? ArchiveFolder);
-record SavedBackup(string Name, string Folder, string ClipFolder, DateTimeOffset CreatedUtc, int FileCount, long TotalBytes);
+record SavedBackup(string Name, string Folder, string ClipFolder, DateTimeOffset CreatedUtc, int FileCount, long TotalBytes, string SourceFolder);
 record EraseResult(int FileCount, long BytesErased);
 record BackupFileEntry(string RelativePath, long Length, string Sha256);
 record BackupManifest(bool Complete, DateTimeOffset CreatedUtc, string SourceFolder, int FileCount, long TotalBytes, List<BackupFileEntry> Files);
