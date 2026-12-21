@@ -80,6 +80,141 @@ timelineCanvas.addEventListener('pointercancel', cancelTimelineDrag);
 timelineCanvas.addEventListener('click', jumpFromTimeline);
 window.addEventListener('resize', drawTimeline);
 
+function selectedBackup() {
+  return savedBackups.find(backup => backup.folder === archiveSelect.value) || null;
+}
+
+async function refreshBackups() {
+  const root = backupFolder.value.trim();
+  if (!root) return;
+  try {
+    const response = await fetch('/api/backups?root=' + encodeURIComponent(root));
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Could not read saved backups.');
+    savedBackups = data;
+    archiveSelect.replaceChildren();
+    if (!savedBackups.length) {
+      archiveSelect.add(new Option('No verified backups found', ''));
+    } else {
+      for (const backup of savedBackups) {
+        const date = new Date(backup.createdUtc).toLocaleString();
+        const label = date + ' · ' + backup.fileCount.toLocaleString() +
+          ' clips · ' + formatBytes(backup.totalBytes);
+        archiveSelect.add(new Option(label, backup.folder));
+      }
+    }
+    updateEraseButton();
+  } catch (error) {
+    status.textContent = error.message;
+  }
+}
+
+function updateEraseButton() {
+  const backup = selectedBackup();
+  const sameSource = backup && normalizePath(backup.sourceFolder) === normalizePath(folderInput.value);
+  eraseClipsButton.disabled = !sameSource || !safeUsbCheckbox.checked;
+  openArchiveButton.disabled = !backup;
+}
+
+async function openArchive() {
+  const backup = selectedBackup();
+  if (!backup) return;
+  folderInput.value = backup.clipFolder;
+  status.textContent = 'Opening verified PC archive…';
+  await scan();
+}
+
+async function startBackup() {
+  startBackupButton.disabled = true;
+  backupProgressArea.hidden = false;
+  backupProgress.value = 0;
+  backupProgressText.textContent = 'Starting verified backup…';
+  backupProgressCount.textContent = '';
+  try {
+    const response = await fetch('/api/backups', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        sourceFolder: folderInput.value,
+        destinationRoot: backupFolder.value
+      })
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Could not start the backup.');
+    await followBackup(data.id);
+  } catch (error) {
+    backupProgressText.textContent = error.message;
+  } finally {
+    startBackupButton.disabled = false;
+  }
+}
+
+async function followBackup(id) {
+  while (true) {
+    const response = await fetch('/api/backups/jobs/' + id);
+    const job = await response.json();
+    if (!response.ok) throw new Error(job.error || 'Could not read backup progress.');
+
+    const percent = job.totalBytes > 0
+      ? Math.min(100, Math.floor(job.bytesCopied / job.totalBytes * 100))
+      : (job.totalFiles > 0 ? Math.floor(job.filesCopied / job.totalFiles * 100) : 0);
+    backupProgress.value = percent;
+    backupProgressText.textContent = job.message;
+    backupProgressCount.textContent = job.filesCopied.toLocaleString() + ' / ' +
+      job.totalFiles.toLocaleString() + ' clips · ' + percent + '%';
+
+    if (job.status === 'Completed') {
+      backupProgress.value = 100;
+      backupProgressText.textContent = job.message;
+      await refreshBackups();
+      const completed = savedBackups.find(backup => backup.folder === job.archiveFolder);
+      if (completed) archiveSelect.value = completed.folder;
+      updateEraseButton();
+      return;
+    }
+    if (job.status === 'Failed') throw new Error(job.message);
+    await new Promise(resolve => window.setTimeout(resolve, 900));
+  }
+}
+
+async function eraseBackedUpClips() {
+  const backup = selectedBackup();
+  if (!backup || eraseClipsButton.disabled) return;
+  const answer = window.prompt(
+    'Verified backup found. This will delete only MP4 clips from ' + folderInput.value +
+    '. Blink metadata folders and the PC backup will remain. Type ERASE to continue.'
+  );
+  if (answer !== 'ERASE') return;
+
+  eraseClipsButton.disabled = true;
+  try {
+    const response = await fetch('/api/erase', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sourceFolder: folderInput.value, backupFolder: backup.folder })
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || 'Could not erase clips.');
+    status.textContent = 'Erased ' + result.fileCount.toLocaleString() +
+      ' clips after verifying the PC backup. The archive is still available.';
+    await scan();
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    updateEraseButton();
+  }
+}
+
+function normalizePath(path) {
+  return (path || '').trim().replaceAll('/', '\\').replace(/\\+$/, '').toLowerCase();
+}
+
+function formatBytes(value) {
+  if (value >= 1024 ** 3) return (value / 1024 ** 3).toFixed(1) + ' GB';
+  if (value >= 1024 ** 2) return (value / 1024 ** 2).toFixed(0) + ' MB';
+  return (value / 1024).toFixed(0) + ' KB';
+}
+
 async function findDrive() {
   findDriveButton.disabled = true;
   setDriveStatus('Checking connected drives…', false);
