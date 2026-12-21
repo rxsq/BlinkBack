@@ -6,7 +6,7 @@ BlinkBack is a small local web app for browsing motion clips stored by a Blink S
 
 - Finds a mounted drive with a top-level `blink` folder, or lets you enter a folder path.
 - Indexes USB clips once and loads events for the selected date.
-- Displays an NVR-style playback screen with a compact event list and clickable 24-hour activity timeline.
+- Displays an NVR-style playback screen with a compact event list and zoomable, draggable day timeline.\n- Filters events by camera, date, and time range.
 - Automatically creates browser-side thumbnails for the visible event list.
 - Filters by camera and local calendar date.
 - Plays MP4 clips in the browser with range requests.
