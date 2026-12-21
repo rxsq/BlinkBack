@@ -207,3 +207,14 @@ input:focus, select:focus { border-color: #779be5; box-shadow: 0 0 0 3px #789be5
   .selected-event { align-items: start; flex-direction: column; }
   .result-summary span { text-align: left; }
 }
+
+#playerPlaceholder[hidden] { display: none; }
+.event-list-empty { display: grid; min-height: 180px; place-items: center; padding: 22px; color: #8793a1; font-size: 12px; text-align: center; }
+.event-list-item { transition: background-color .12s ease, box-shadow .12s ease; }
+.event-list-item:focus-visible, button:focus-visible, select:focus-visible {
+  outline: 2px solid #9dbaff; outline-offset: 2px;
+}
+.monitor-panel, .events-panel, .timeline-panel { box-shadow: 0 10px 30px #00000014; }
+.timeline-panel { background: linear-gradient(180deg, #1a2029, #171d24); }
+#timelineCanvas { border-radius: 5px; }
+.source-compact #scan { min-width: 104px; }
