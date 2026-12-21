@@ -6,15 +6,23 @@ const status = document.querySelector('#status');
 const library = document.querySelector('#library');
 const cameraSelect = document.querySelector('#camera');
 const dateSelect = document.querySelector('#date');
-const feed = document.querySelector('#feed');
+const player = document.querySelector('#player');
+const playerPlaceholder = document.querySelector('#playerPlaceholder');
+const eventList = document.querySelector('#eventList');
 const resultCount = document.querySelector('#resultCount');
-const pageLabel = document.querySelector('#pageLabel');
-const previousButton = document.querySelector('#previous');
-const nextButton = document.querySelector('#next');
-const feedViewButton = document.querySelector('#feedView');
-const gridViewButton = document.querySelector('#gridView');
-let currentPage = 1;
-let totalPages = 1;
+const selectedDateLabel = document.querySelector('#selectedDateLabel');
+const selectedCameraLabel = document.querySelector('#selectedCameraLabel');
+const selectedTime = document.querySelector('#selectedTime');
+const selectedCamera = document.querySelector('#selectedCamera');
+const eventPosition = document.querySelector('#eventPosition');
+const eventListRange = document.querySelector('#eventListRange');
+const listPageLabel = document.querySelector('#listPageLabel');
+const timelineCount = document.querySelector('#timelineCount');
+const timelineCanvas = document.querySelector('#timelineCanvas');
+let timelineEvents = [];
+let selectedEventIndex = -1;
+let listPage = 1;
+const eventListPageSize = 14;
 
 const thumbnailObserver = new IntersectionObserver(entries => {
   for (const entry of entries) {
@@ -23,17 +31,21 @@ const thumbnailObserver = new IntersectionObserver(entries => {
     thumbnailObserver.unobserve(image);
     createThumbnail(image, image.dataset.clipUrl);
   }
-}, { rootMargin: '320px 0px' });
+}, { rootMargin: '120px 0px' });
 
 scanButton.addEventListener('click', scan);
 findDriveButton.addEventListener('click', findDrive);
 folderInput.addEventListener('keydown', event => { if (event.key === 'Enter') scan(); });
-cameraSelect.addEventListener('change', () => loadPage(1));
-dateSelect.addEventListener('change', () => loadPage(1));
-previousButton.addEventListener('click', () => loadPage(currentPage - 1));
-nextButton.addEventListener('click', () => loadPage(currentPage + 1));
-feedViewButton.addEventListener('click', () => setView('feed'));
-gridViewButton.addEventListener('click', () => setView('grid'));
+cameraSelect.addEventListener('change', () => loadTimeline());
+dateSelect.addEventListener('change', () => loadTimeline());
+document.querySelector('#previousEvent').addEventListener('click', () => selectEvent(selectedEventIndex + 1, true));
+document.querySelector('#nextEvent').addEventListener('click', () => selectEvent(selectedEventIndex - 1, true));
+document.querySelector('#previousList').addEventListener('click', () => changeListPage(-1));
+document.querySelector('#nextList').addEventListener('click', () => changeListPage(1));
+document.querySelector('#earlierDay').addEventListener('click', () => changeDay(1));
+document.querySelector('#laterDay').addEventListener('click', () => changeDay(-1));
+timelineCanvas.addEventListener('click', jumpFromTimeline);
+window.addEventListener('resize', drawTimeline);
 
 async function findDrive() {
   findDriveButton.disabled = true;
@@ -61,7 +73,6 @@ async function findDrive() {
 async function scan() {
   scanButton.disabled = true;
   status.textContent = 'Indexing clips…';
-  feed.replaceChildren();
   try {
     const response = await fetch('/api/scan', {
       method: 'POST',
@@ -75,7 +86,12 @@ async function scan() {
     setFilterOptions(data);
     library.hidden = false;
     status.textContent = 'Indexed ' + data.totalCount.toLocaleString() + ' motion events in ' + data.folder;
-    renderPage(data);
+    if (data.dates.length) {
+      dateSelect.value = data.dates[0];
+      await loadTimeline();
+    } else {
+      clearTimeline('No motion events found.');
+    }
   } catch (error) {
     library.hidden = true;
     status.textContent = error.message;
@@ -85,150 +101,232 @@ async function scan() {
   }
 }
 
-async function loadPage(page) {
-  const parameters = new URLSearchParams({ page: String(page) });
-  if (cameraSelect.value) parameters.set('camera', cameraSelect.value);
-  if (dateSelect.value) parameters.set('date', dateSelect.value);
-  feed.setAttribute('aria-busy', 'true');
-  try {
-    const response = await fetch('/api/clips?' + parameters.toString());
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error || 'Could not load this page.');
-    renderPage(data);
-  } catch (error) {
-    status.textContent = error.message;
-  } finally {
-    feed.removeAttribute('aria-busy');
-  }
-}
-
 function setFilterOptions(data) {
   cameraSelect.replaceChildren(new Option('All cameras', ''));
   for (const camera of data.cameras) cameraSelect.add(new Option(camera, camera));
 
-  dateSelect.replaceChildren(new Option('All dates', ''));
+  dateSelect.replaceChildren();
   for (const date of data.dates) {
     const parts = date.split('-').map(Number);
-    const label = new Date(parts[0], parts[1] - 1, parts[2]).toLocaleDateString(undefined, {
-      weekday: 'short', month: 'short', day: 'numeric', year: 'numeric'
-    });
-    dateSelect.add(new Option(label, date));
+    dateSelect.add(new Option(formatDate(new Date(parts[0], parts[1] - 1, parts[2])), date));
   }
 }
 
-function renderPage(data) {
-  currentPage = data.page;
-  totalPages = data.totalPages;
-  resultCount.textContent = data.totalCount.toLocaleString() + ' event' + (data.totalCount === 1 ? '' : 's');
-  pageLabel.textContent = 'Page ' + currentPage + ' of ' + totalPages;
-  previousButton.disabled = currentPage <= 1;
-  nextButton.disabled = currentPage >= totalPages;
-  feed.replaceChildren();
-
-  if (!data.clips.length) {
-    const empty = document.createElement('div');
-    empty.className = 'empty';
-    empty.textContent = 'No events match these filters.';
-    feed.append(empty);
+async function loadTimeline() {
+  const date = dateSelect.value;
+  if (!date) {
+    clearTimeline('Choose a date to review events.');
     return;
   }
 
-  let currentDate = '';
-  for (const clip of data.clips) {
-    const moment = new Date(clip.recordedAtUtc);
-    const dayKey = localDateKey(moment);
-    if (dayKey !== currentDate) {
-      currentDate = dayKey;
-      const heading = document.createElement('h2');
-      heading.className = 'day-heading';
-      const date = document.createElement('span');
-      date.textContent = friendlyDate(moment);
-      heading.append(date);
-      feed.append(heading);
+  selectedDateLabel.textContent = formatDate(parseDate(date));
+  eventList.setAttribute('aria-busy', 'true');
+  try {
+    const parameters = new URLSearchParams({ date });
+    if (cameraSelect.value) parameters.set('camera', cameraSelect.value);
+    const response = await fetch('/api/timeline?' + parameters.toString());
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Could not load this date.');
+    timelineEvents = data.events;
+    resultCount.textContent = data.totalCount.toLocaleString() + ' event' + (data.totalCount === 1 ? '' : 's');
+    timelineCount.textContent = data.totalCount.toLocaleString() + ' events';
+    listPage = 1;
+    if (!timelineEvents.length) {
+      clearTimeline('No events on this date for the selected camera.');
+      resultCount.textContent = '0 events';
+      return;
     }
-    feed.append(createEventCard(clip, moment));
+
+    selectedEventIndex = 0;
+    renderEventList();
+    selectEvent(0, false);
+    drawTimeline();
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    eventList.removeAttribute('aria-busy');
   }
-  observeThumbnails();
 }
 
-function createEventCard(clip, moment) {
-  const card = document.createElement('article');
-  card.className = 'clip-card';
-
-  const row = document.createElement('div');
-  row.className = 'event-row';
-
-  const preview = document.createElement('div');
-  preview.className = 'preview-shell';
-
-  const image = document.createElement('img');
-  image.className = 'clip-thumb';
-  image.alt = 'Thumbnail of motion event from ' + clip.camera;
-  image.dataset.clipUrl = '/api/clip/' + clip.id;
-  image.dataset.state = 'waiting';
-
-  const skeleton = document.createElement('div');
-  skeleton.className = 'thumb-skeleton';
-  skeleton.textContent = 'Loading preview…';
-
-  const playButton = document.createElement('button');
-  playButton.className = 'play-preview';
-  playButton.type = 'button';
-  playButton.setAttribute('aria-label', 'Play event from ' + clip.camera);
-  playButton.textContent = '▶';
-
-  const video = document.createElement('video');
-  video.className = 'event-video';
-  video.controls = true;
-  video.playsInline = true;
-  video.preload = 'none';
-  video.hidden = true;
-
-  image.addEventListener('error', () => {
-    preview.classList.add('is-error');
-    skeleton.textContent = 'Preview unavailable';
-  });
-
-  playButton.addEventListener('click', () => {
-    image.hidden = true;
-    playButton.hidden = true;
-    skeleton.hidden = true;
-    video.hidden = false;
-    video.preload = 'metadata';
-    video.src = image.dataset.clipUrl;
-    video.play().catch(() => {});
-  });
-
-  preview.append(image, skeleton, playButton, video);
-
-  const details = document.createElement('div');
-  details.className = 'event-details';
-
-  const meta = document.createElement('div');
-  meta.className = 'event-meta';
-  const time = document.createElement('time');
-  time.dateTime = moment.toISOString();
-  time.textContent = moment.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
-  const badge = document.createElement('span');
-  badge.className = 'event-badge';
-  badge.textContent = 'Motion event';
-  meta.append(time, badge);
-
-  const camera = document.createElement('h3');
-  camera.textContent = clip.camera;
-  const description = document.createElement('p');
-  description.textContent = 'Recorded by ' + clip.camera;
-
-  details.append(meta, camera, description);
-  row.append(preview, details);
-  card.append(row);
-  return card;
+function clearTimeline(message) {
+  timelineEvents = [];
+  selectedEventIndex = -1;
+  eventList.replaceChildren();
+  const empty = document.createElement('div');
+  empty.className = 'event-list-empty';
+  empty.textContent = message;
+  eventList.append(empty);
+  selectedCameraLabel.textContent = 'No event selected';
+  selectedCamera.textContent = 'No event selected';
+  selectedTime.textContent = '';
+  eventPosition.textContent = '— / —';
+  eventListRange.textContent = '0 events';
+  listPageLabel.textContent = 'Page 1 of 1';
+  timelineCount.textContent = 'No events loaded';
+  player.pause();
+  player.removeAttribute('src');
+  player.load();
+  player.hidden = true;
+  playerPlaceholder.hidden = false;
+  drawTimeline();
 }
 
-function observeThumbnails() {
-  for (const image of feed.querySelectorAll('.clip-thumb[data-state="waiting"]')) {
+function renderEventList() {
+  eventList.replaceChildren();
+  const pageCount = Math.max(1, Math.ceil(timelineEvents.length / eventListPageSize));
+  listPage = Math.max(1, Math.min(listPage, pageCount));
+  const start = (listPage - 1) * eventListPageSize;
+  const pageEvents = timelineEvents.slice(start, start + eventListPageSize);
+  eventListRange.textContent = timelineEvents.length.toLocaleString() + ' events';
+  listPageLabel.textContent = 'Page ' + listPage + ' of ' + pageCount;
+  document.querySelector('#previousList').disabled = listPage <= 1;
+  document.querySelector('#nextList').disabled = listPage >= pageCount;
+
+  for (let offset = 0; offset < pageEvents.length; offset++) {
+    const index = start + offset;
+    const clip = pageEvents[offset];
+    const moment = new Date(clip.recordedAtUtc);
+    const item = document.createElement('button');
+    item.type = 'button';
+    item.className = 'event-list-item' + (index === selectedEventIndex ? ' active' : '');
+    item.setAttribute('aria-current', index === selectedEventIndex ? 'true' : 'false');
+    item.addEventListener('click', () => selectEvent(index, true));
+
+    const thumbnail = document.createElement('span');
+    thumbnail.className = 'event-thumb';
+    const image = document.createElement('img');
+    image.alt = '';
+    image.dataset.clipUrl = '/api/clip/' + clip.id;
+    image.dataset.state = 'waiting';
+    const skeleton = document.createElement('span');
+    skeleton.className = 'thumb-skeleton';
+    skeleton.textContent = 'Preview';
+    thumbnail.append(image, skeleton);
+
+    const copy = document.createElement('span');
+    copy.className = 'event-list-copy';
+    const time = document.createElement('span');
+    time.className = 'event-list-time';
+    time.textContent = moment.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', second: '2-digit' });
+    const camera = document.createElement('span');
+    camera.className = 'event-list-camera';
+    camera.textContent = clip.camera + ' · Motion';
+    copy.append(time, camera);
+    item.append(thumbnail, copy);
+    eventList.append(item);
+  }
+  for (const image of eventList.querySelectorAll('img[data-state="waiting"]'))
     thumbnailObserver.observe(image);
+}
+
+function selectEvent(index, play) {
+  if (index < 0 || index >= timelineEvents.length) return;
+  selectedEventIndex = index;
+  listPage = Math.floor(index / eventListPageSize) + 1;
+  const clip = timelineEvents[index];
+  const moment = new Date(clip.recordedAtUtc);
+  selectedDateLabel.textContent = formatDate(moment);
+  selectedCameraLabel.textContent = clip.camera;
+  selectedCamera.textContent = clip.camera;
+  selectedTime.textContent = moment.toLocaleString();
+  eventPosition.textContent = (index + 1).toLocaleString() + ' / ' + timelineEvents.length.toLocaleString();
+
+  player.pause();
+  player.src = '/api/clip/' + clip.id;
+  player.hidden = false;
+  playerPlaceholder.hidden = true;
+  player.load();
+  if (play) player.play().catch(() => {});
+
+  renderEventList();
+  drawTimeline();
+}
+
+function changeListPage(direction) {
+  const pageCount = Math.max(1, Math.ceil(timelineEvents.length / eventListPageSize));
+  listPage = Math.max(1, Math.min(pageCount, listPage + direction));
+  renderEventList();
+}
+
+function changeDay(direction) {
+  const options = Array.from(dateSelect.options);
+  const current = options.findIndex(option => option.value === dateSelect.value);
+  const target = current + direction;
+  if (target < 0 || target >= options.length) return;
+  dateSelect.value = options[target].value;
+  loadTimeline();
+}
+
+function drawTimeline() {
+  const bounds = timelineCanvas.getBoundingClientRect();
+  if (!bounds.width) return;
+  const ratio = window.devicePixelRatio || 1;
+  timelineCanvas.width = Math.round(bounds.width * ratio);
+  timelineCanvas.height = Math.round(74 * ratio);
+  const context = timelineCanvas.getContext('2d');
+  context.scale(ratio, ratio);
+  const width = bounds.width;
+  const height = 74;
+
+  context.clearRect(0, 0, width, height);
+  context.fillStyle = '#11161d';
+  context.fillRect(0, 8, width, 48);
+
+  for (let hour = 0; hour <= 24; hour += 3) {
+    const x = width * hour / 24;
+    context.strokeStyle = '#303a47';
+    context.lineWidth = 1;
+    context.beginPath();
+    context.moveTo(x, 8);
+    context.lineTo(x, 56);
+    context.stroke();
   }
+
+  const byMinute = new Map();
+  for (const event of timelineEvents) {
+    const date = new Date(event.recordedAtUtc);
+    const minute = date.getHours() * 60 + date.getMinutes();
+    const list = byMinute.get(minute) || [];
+    list.push(event);
+    byMinute.set(minute, list);
+  }
+
+  for (const [minute, events] of byMinute) {
+    const x = width * minute / 1440;
+    const barHeight = Math.min(38, 9 + Math.log2(events.length + 1) * 8);
+    context.fillStyle = cameraSelect.value ? '#83a8fa' : cameraColor(events[0].camera);
+    context.fillRect(x, 54 - barHeight, Math.max(2, width / 1440 * 2.4), barHeight);
+  }
+
+  if (selectedEventIndex >= 0 && timelineEvents[selectedEventIndex]) {
+    const selected = new Date(timelineEvents[selectedEventIndex].recordedAtUtc);
+    const minute = selected.getHours() * 60 + selected.getMinutes();
+    const x = width * minute / 1440;
+    context.strokeStyle = '#f3f6fb';
+    context.lineWidth = 2;
+    context.beginPath();
+    context.moveTo(x, 4);
+    context.lineTo(x, 60);
+    context.stroke();
+  }
+}
+
+function jumpFromTimeline(event) {
+  if (!timelineEvents.length) return;
+  const bounds = timelineCanvas.getBoundingClientRect();
+  const minute = Math.round(Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width)) * 1439);
+  let nearestIndex = 0;
+  let nearestDistance = Infinity;
+  for (let index = 0; index < timelineEvents.length; index++) {
+    const date = new Date(timelineEvents[index].recordedAtUtc);
+    const eventMinute = date.getHours() * 60 + date.getMinutes();
+    const distance = Math.abs(eventMinute - minute);
+    if (distance < nearestDistance) {
+      nearestDistance = distance;
+      nearestIndex = index;
+    }
+  }
+  selectEvent(nearestIndex, true);
 }
 
 function createThumbnail(image, url) {
@@ -249,8 +347,7 @@ function createThumbnail(image, url) {
     if (finished) return;
     finished = true;
     image.dataset.state = 'error';
-    shell.classList.add('is-error');
-    shell.querySelector('.thumb-skeleton').textContent = 'Preview unavailable';
+    shell.querySelector('.thumb-skeleton').textContent = 'No preview';
     cleanup();
   };
   const capture = () => {
@@ -261,7 +358,7 @@ function createThumbnail(image, url) {
       canvas.width = Math.round(source.videoWidth * scale);
       canvas.height = Math.round(source.videoHeight * scale);
       canvas.getContext('2d').drawImage(source, 0, 0, canvas.width, canvas.height);
-      image.src = canvas.toDataURL('image/jpeg', 0.76);
+      image.src = canvas.toDataURL('image/jpeg', 0.72);
       image.dataset.state = 'ready';
       shell.classList.add('is-ready');
       finished = true;
@@ -273,11 +370,10 @@ function createThumbnail(image, url) {
   };
 
   source.addEventListener('loadedmetadata', () => {
-    if (source.duration > 0.15) {
+    if (source.duration > 0.15)
       source.currentTime = Math.min(0.8, source.duration * 0.12);
-    } else {
+    else
       capture();
-    }
   }, { once: true });
   source.addEventListener('seeked', capture, { once: true });
   source.addEventListener('error', fail, { once: true });
@@ -285,32 +381,22 @@ function createThumbnail(image, url) {
   source.load();
 }
 
-function localDateKey(date) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return year + '-' + month + '-' + day;
+function parseDate(value) {
+  const parts = value.split('-').map(Number);
+  return new Date(parts[0], parts[1] - 1, parts[2]);
 }
 
-function friendlyDate(date) {
-  const today = new Date();
-  if (localDateKey(date) === localDateKey(today)) return 'Today';
-  const yesterday = new Date(today);
-  yesterday.setDate(today.getDate() - 1);
-  if (localDateKey(date) === localDateKey(yesterday)) return 'Yesterday';
+function formatDate(date) {
   return date.toLocaleDateString(undefined, {
     weekday: 'long', month: 'long', day: 'numeric', year: 'numeric'
   });
 }
 
-function setView(view) {
-  const isFeed = view === 'feed';
-  feed.classList.toggle('feed-mode', isFeed);
-  feed.classList.toggle('grid-mode', !isFeed);
-  feedViewButton.classList.toggle('active', isFeed);
-  gridViewButton.classList.toggle('active', !isFeed);
-  feedViewButton.setAttribute('aria-pressed', String(isFeed));
-  gridViewButton.setAttribute('aria-pressed', String(!isFeed));
+function cameraColor(camera) {
+  const colors = ['#7fa5f0', '#57b99f', '#d39455', '#ab89dd'];
+  let hash = 0;
+  for (let i = 0; i < camera.length; i++) hash = (hash * 31 + camera.charCodeAt(i)) | 0;
+  return colors[Math.abs(hash) % colors.length];
 }
 
 function setDriveStatus(message, connected) {
@@ -322,5 +408,47 @@ function setDriveStatus(message, connected) {
   driveStatus.append(dot, label);
 }
 
-setView('feed');
+function drawTimeline() {
+  const bounds = timelineCanvas.getBoundingClientRect();
+  if (!bounds.width) return;
+  const ratio = window.devicePixelRatio || 1;
+  timelineCanvas.width = Math.round(bounds.width * ratio);
+  timelineCanvas.height = Math.round(74 * ratio);
+  const context = timelineCanvas.getContext('2d');
+  context.scale(ratio, ratio);
+  const width = bounds.width;
+  context.clearRect(0, 0, width, 74);
+  context.fillStyle = '#11161d';
+  context.fillRect(0, 8, width, 48);
+  for (let hour = 0; hour <= 24; hour += 3) {
+    const x = width * hour / 24;
+    context.strokeStyle = '#303a47';
+    context.beginPath();
+    context.moveTo(x, 8);
+    context.lineTo(x, 56);
+    context.stroke();
+  }
+  const byMinute = new Map();
+  for (const event of timelineEvents) {
+    const date = new Date(event.recordedAtUtc);
+    const minute = date.getHours() * 60 + date.getMinutes();
+    byMinute.set(minute, (byMinute.get(minute) || 0) + 1);
+  }
+  for (const [minute, count] of byMinute) {
+    const x = width * minute / 1440;
+    const barHeight = Math.min(38, 9 + Math.log2(count + 1) * 8);
+    context.fillStyle = '#83a8fa';
+    context.fillRect(x, 54 - barHeight, Math.max(2, width / 1440 * 2.4), barHeight);
+  }
+  if (selectedEventIndex >= 0 && timelineEvents[selectedEventIndex]) {
+    const selected = new Date(timelineEvents[selectedEventIndex].recordedAtUtc);
+    const x = width * (selected.getHours() * 60 + selected.getMinutes()) / 1440;
+    context.strokeStyle = '#f3f6fb';
+    context.lineWidth = 2;
+    context.beginPath();
+    context.moveTo(x, 4);
+    context.lineTo(x, 60);
+    context.stroke();
+  }
+}
 findDrive();
