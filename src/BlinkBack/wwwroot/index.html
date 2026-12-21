@@ -35,6 +35,13 @@
           <label>Recording date
             <select id="date"><option value="">Choose date</option></select>
           </label>
+          <label>From
+            <input id="timeFrom" type="time" value="00:00">
+          </label>
+          <label>To
+            <input id="timeTo" type="time" value="23:59">
+          </label>
+          <button class="secondary clear-time" id="clearTime" type="button">Clear time</button>
         </div>
         <div class="result-summary">
           <strong id="resultCount">0 events</strong>
@@ -86,18 +93,24 @@
         <div class="timeline-heading">
           <div>
             <span class="section-kicker">DAY TIMELINE</span>
-            <p>Click a marked time to jump to the nearest event.</p>
+            <p>Click an event marker to play it, or drag across the timeline to filter a time range.</p>
           </div>
-          <div class="day-stepper">
-            <button class="secondary" id="earlierDay" type="button">← Earlier</button>
-            <button class="secondary" id="laterDay" type="button">Later →</button>
+          <div class="timeline-controls">
+            <div class="zoom-tools">
+              <button class="secondary zoom-button" id="zoomOut" type="button" aria-label="Zoom out">−</button>
+              <span id="zoomLabel">24 hours</span>
+              <button class="secondary zoom-button" id="zoomIn" type="button" aria-label="Zoom in">+</button>
+              <button class="secondary reset-zoom" id="resetZoom" type="button">Reset</button>
+            </div>
+            <div class="day-stepper">
+              <button class="secondary" id="earlierDay" type="button">← Earlier day</button>
+              <button class="secondary" id="laterDay" type="button">Later day →</button>
+            </div>
           </div>
         </div>
         <div class="timeline-wrap">
           <canvas id="timelineCanvas" height="74" aria-label="Click the timeline to select a nearby event"></canvas>
-          <div class="timeline-hours" aria-hidden="true">
-            <span>12 AM</span><span>3 AM</span><span>6 AM</span><span>9 AM</span><span>12 PM</span><span>3 PM</span><span>6 PM</span><span>9 PM</span><span>12 AM</span>
-          </div>
+          <div id="timelineHours" class="timeline-hours" aria-hidden="true"></div>
         </div>
         <div class="timeline-foot">
           <span><i class="legend-event"></i> Motion activity</span>
