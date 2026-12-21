@@ -257,60 +257,6 @@ function changeDay(direction) {
   loadTimeline();
 }
 
-function drawTimeline() {
-  const bounds = timelineCanvas.getBoundingClientRect();
-  if (!bounds.width) return;
-  const ratio = window.devicePixelRatio || 1;
-  timelineCanvas.width = Math.round(bounds.width * ratio);
-  timelineCanvas.height = Math.round(74 * ratio);
-  const context = timelineCanvas.getContext('2d');
-  context.scale(ratio, ratio);
-  const width = bounds.width;
-  const height = 74;
-
-  context.clearRect(0, 0, width, height);
-  context.fillStyle = '#11161d';
-  context.fillRect(0, 8, width, 48);
-
-  for (let hour = 0; hour <= 24; hour += 3) {
-    const x = width * hour / 24;
-    context.strokeStyle = '#303a47';
-    context.lineWidth = 1;
-    context.beginPath();
-    context.moveTo(x, 8);
-    context.lineTo(x, 56);
-    context.stroke();
-  }
-
-  const byMinute = new Map();
-  for (const event of timelineEvents) {
-    const date = new Date(event.recordedAtUtc);
-    const minute = date.getHours() * 60 + date.getMinutes();
-    const list = byMinute.get(minute) || [];
-    list.push(event);
-    byMinute.set(minute, list);
-  }
-
-  for (const [minute, events] of byMinute) {
-    const x = width * minute / 1440;
-    const barHeight = Math.min(38, 9 + Math.log2(events.length + 1) * 8);
-    context.fillStyle = cameraSelect.value ? '#83a8fa' : cameraColor(events[0].camera);
-    context.fillRect(x, 54 - barHeight, Math.max(2, width / 1440 * 2.4), barHeight);
-  }
-
-  if (selectedEventIndex >= 0 && timelineEvents[selectedEventIndex]) {
-    const selected = new Date(timelineEvents[selectedEventIndex].recordedAtUtc);
-    const minute = selected.getHours() * 60 + selected.getMinutes();
-    const x = width * minute / 1440;
-    context.strokeStyle = '#f3f6fb';
-    context.lineWidth = 2;
-    context.beginPath();
-    context.moveTo(x, 4);
-    context.lineTo(x, 60);
-    context.stroke();
-  }
-}
-
 function jumpFromTimeline(event) {
   if (!timelineEvents.length) return;
   const bounds = timelineCanvas.getBoundingClientRect();
@@ -390,13 +336,6 @@ function formatDate(date) {
   return date.toLocaleDateString(undefined, {
     weekday: 'long', month: 'long', day: 'numeric', year: 'numeric'
   });
-}
-
-function cameraColor(camera) {
-  const colors = ['#7fa5f0', '#57b99f', '#d39455', '#ab89dd'];
-  let hash = 0;
-  for (let i = 0; i < camera.length; i++) hash = (hash * 31 + camera.charCodeAt(i)) | 0;
-  return colors[Math.abs(hash) % colors.length];
 }
 
 function setDriveStatus(message, connected) {
