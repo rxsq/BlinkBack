@@ -129,7 +129,7 @@ sealed class BlinkClipIndex
         if (string.IsNullOrWhiteSpace(camera)) return null;
 
         var dateParts = (Directory.GetParent(path)?.Name ?? "").Split('-');
-        int year, month, day, hour, minute, second;
+        int year = 0, month = 0, day = 0, hour = 0, minute = 0, second = 0;
 
         // Current layout: blink/YY-MM/YY-MM-DD/HH-mm-ss_Camera_Id.mp4
         var currentLayout = dateParts.Length == 3 && dateParts[0].Length == 2 &&
