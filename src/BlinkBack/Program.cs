@@ -8,7 +8,7 @@ builder.WebHost.UseUrls("http://127.0.0.1:5080");
 var app = builder.Build();
 var clips = new ConcurrentDictionary<Guid, string>();
 
-app.MapGet("/", () => Results.Content(Page, "text/html; charset=utf-8"));
+app.MapGet("/", () => Results.Content(GetPage(), "text/html; charset=utf-8"));
 
 app.MapPost("/api/scan", async (HttpRequest request) =>
 {
@@ -119,7 +119,7 @@ static Clip? TryReadClip(string path)
     return new Clip(Guid.Empty, camera, recordedAtUtc, Path.GetFileName(path));
 }
 
-const string Page = """
+static string GetPage() => """
 <!doctype html>
 <html lang="en">
 <head>
