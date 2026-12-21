@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#11151b">
+  <title>BlinkBack — Blink clip library</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="BlinkBack home">
+      <span class="brand-mark">↶</span>
+      <span><strong>BlinkBack</strong><small>Local clip library</small></span>
+    </a>
+    <div class="drive-status" id="driveStatus"><span class="status-dot"></span><span>Looking for Blink USB…</span></div>
+  </header>
+
+  <main>
+    <section class="intro">
+      <div>
+        <p class="eyebrow">YOUR CAMERA HISTORY</p>
+        <h1>Find the moment.</h1>
+        <p class="subtitle">Browse motion clips stored on your Blink USB drive.</p>
+      </div>
+      <button class="secondary" id="findDrive" type="button">Find USB drive</button>
+    </section>
+
+    <section class="source-card">
+      <label for="folder">Blink folder</label>
+      <div class="source-controls">
+        <input id="folder" type="text" value="E:\blink" spellcheck="false" aria-label="Blink folder path">
+        <button id="scan" type="button">Scan clips <span aria-hidden="true">→</span></button>
+      </div>
+      <p id="status" class="status" role="status">Connect your USB drive to scan its clips.</p>
+    </section>
+
+    <section id="library" hidden>
+      <div class="toolbar">
+        <div class="filters">
+          <label>Camera
+            <select id="camera"><option value="">All cameras</option></select>
+          </label>
+          <label>Date
+            <select id="date"><option value="">All dates</option></select>
+          </label>
+        </div>
+        <div class="result-summary">
+          <strong id="resultCount">0 clips</strong>
+          <span>Newest first</span>
+        </div>
+      </div>
+
+      <div id="feed" class="feed" aria-live="polite"></div>
+
+      <nav class="pagination" aria-label="Clip pages">
+        <button class="secondary" id="previous" type="button">← Previous</button>
+        <span id="pageLabel">Page 1 of 1</span>
+        <button class="secondary" id="next" type="button">Next →</button>
+      </nav>
+    </section>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>
