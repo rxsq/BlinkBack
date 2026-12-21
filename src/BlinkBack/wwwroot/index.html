@@ -26,6 +26,39 @@
       <p id="status" class="status" role="status">Connect your USB drive to scan its clips.</p>
     </section>
 
+    <section class="backup-panel" aria-label="PC backups and archives">
+      <div class="backup-heading">
+        <div>
+          <span class="section-kicker">PC ARCHIVE</span>
+          <h2>Back up footage</h2>
+          <p>Copy and verify clips to another drive so they remain available without the Blink USB.</p>
+        </div>
+      </div>
+      <div class="backup-destination">
+        <label for="backupFolder">Backup folder</label>
+        <div class="backup-controls">
+          <input id="backupFolder" type="text" value="D:\BlinkBackArchive" spellcheck="false">
+          <button class="secondary" id="refreshBackups" type="button">Refresh archives</button>
+          <button id="startBackup" type="button">Start verified backup</button>
+        </div>
+      </div>
+      <div class="backup-progress" id="backupProgressArea" hidden>
+        <div class="progress-copy"><strong id="backupProgressText">Preparing backup…</strong><span id="backupProgressCount"></span></div>
+        <progress id="backupProgress" max="100" value="0"></progress>
+      </div>
+      <div class="archive-row">
+        <label for="archiveSelect">Saved backups</label>
+        <select id="archiveSelect"><option value="">No saved backups found</option></select>
+        <button class="secondary" id="openArchive" type="button" disabled>Browse archive</button>
+        <button class="danger" id="eraseClips" type="button" disabled>Erase backed-up USB clips</button>
+      </div>
+      <label class="safe-eject-check">
+        <input id="safeUsb" type="checkbox">
+        <span>I safely ejected the USB from the Sync Module before connecting it to this PC.</span>
+      </label>
+      <p class="backup-note">Erase removes MP4 clips only, after a verified backup matches the connected USB. It leaves the drive format and Blink metadata folders intact.</p>
+    </section>
+
     <section id="library" hidden>
       <div class="toolbar">
         <div class="filters">
