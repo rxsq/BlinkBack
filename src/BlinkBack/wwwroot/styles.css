@@ -138,3 +138,5 @@ input:focus, select:focus { border-color: #779be5; box-shadow: 0 0 0 3px #789be5
   .feed.feed-mode .preview-shell { width: 100%; aspect-ratio: 16 / 9; border-radius: 10px 10px 0 0; }
   .feed.feed-mode .event-details { padding: 12px 14px; }
 }
+
+.clip-thumb[hidden], .event-video[hidden], .play-preview[hidden], .thumb-skeleton[hidden] { display: none; }
