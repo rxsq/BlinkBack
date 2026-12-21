@@ -23,6 +23,17 @@ const timelineHours = document.querySelector('#timelineHours');
 const zoomLabel = document.querySelector('#zoomLabel');
 const timeFrom = document.querySelector('#timeFrom');
 const timeTo = document.querySelector('#timeTo');
+const backupFolder = document.querySelector('#backupFolder');
+const startBackupButton = document.querySelector('#startBackup');
+const backupProgressArea = document.querySelector('#backupProgressArea');
+const backupProgress = document.querySelector('#backupProgress');
+const backupProgressText = document.querySelector('#backupProgressText');
+const backupProgressCount = document.querySelector('#backupProgressCount');
+const archiveSelect = document.querySelector('#archiveSelect');
+const openArchiveButton = document.querySelector('#openArchive');
+const eraseClipsButton = document.querySelector('#eraseClips');
+const safeUsbCheckbox = document.querySelector('#safeUsb');
+let savedBackups = [];
 let dayEvents = [];
 let timelineEvents = [];
 let viewStart = 0;
@@ -585,4 +596,5 @@ function formatClock(minute) {
   const displayHour = hours % 12 || 12;
   return displayHour + (minutes ? ':' + String(minutes).padStart(2, '0') : '') + (hours < 12 ? ' AM' : ' PM');
 }
+refreshBackups();
 findDrive();
