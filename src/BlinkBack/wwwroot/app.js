@@ -147,25 +147,53 @@ async function loadTimeline() {
     const response = await fetch('/api/timeline?' + parameters.toString());
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || 'Could not load this date.');
-    timelineEvents = data.events;
-    resultCount.textContent = data.totalCount.toLocaleString() + ' event' + (data.totalCount === 1 ? '' : 's');
-    timelineCount.textContent = data.totalCount.toLocaleString() + ' events';
-    listPage = 1;
-    if (!timelineEvents.length) {
-      clearTimeline('No events on this date for the selected camera.');
-      resultCount.textContent = '0 events';
-      return;
-    }
-
-    selectedEventIndex = 0;
-    renderEventList();
-    selectEvent(0, false);
-    drawTimeline();
+    dayEvents = data.events;
+    resetZoom();
+    applyTimeRange(true);
   } catch (error) {
     status.textContent = error.message;
   } finally {
     eventList.removeAttribute('aria-busy');
   }
+}
+
+function applyTimeRange(selectFirst) {
+  const start = parseTime(timeFrom.value);
+  const end = parseTime(timeTo.value);
+  if (start === null || end === null || end < start) {
+    status.textContent = 'Choose an end time that is not earlier than the start time.';
+    return;
+  }
+
+  const selectedId = selectedEventIndex >= 0 && timelineEvents[selectedEventIndex]
+    ? timelineEvents[selectedEventIndex].id
+    : null;
+  timelineEvents = dayEvents.filter(event => {
+    const minute = minuteOfDay(new Date(event.recordedAtUtc));
+    return minute >= start && minute <= end;
+  });
+  resultCount.textContent = timelineEvents.length.toLocaleString() + ' event' + (timelineEvents.length === 1 ? '' : 's');
+  timelineCount.textContent = timelineEvents.length.toLocaleString() + ' events in selected time range';
+  listPage = 1;
+
+  if (!timelineEvents.length) {
+    clearTimeline('No events in this time range for the selected camera.');
+    resultCount.textContent = '0 events';
+    timelineCount.textContent = '0 events in selected time range';
+    return;
+  }
+
+  const preservedIndex = selectFirst ? -1 : timelineEvents.findIndex(event => event.id === selectedId);
+  const index = preservedIndex >= 0 ? preservedIndex : 0;
+  renderEventList();
+  selectEvent(index, false);
+}
+
+function clearTimeRange() {
+  timeFrom.value = '00:00';
+  timeTo.value = '23:59';
+  resetZoom();
+  applyTimeRange(true);
 }
 
 function clearTimeline(message) {
