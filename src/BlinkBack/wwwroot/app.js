@@ -281,48 +281,67 @@ function createThumbnail(image, url) {
   const source = document.createElement('video');
   source.muted = true;
   source.playsInline = true;
-  source.preload = 'metadata';
+  source.preload = 'auto';
+  source.style.position = 'fixed';
+  source.style.left = '-10000px';
+  source.style.top = '0';
+  source.style.width = '2px';
+  source.style.height = '2px';
+  source.style.opacity = '0';
+  source.setAttribute('aria-hidden', 'true');
+  document.body.append(source);
 
   let finished = false;
-  const cleanup = () => {
+  let targetTime = 0;
+  const timeout = window.setTimeout(fail, 15000);
+
+  function cleanup() {
+    window.clearTimeout(timeout);
     source.pause();
     source.removeAttribute('src');
     source.load();
-  };
-  const fail = () => {
+    source.remove();
+  }
+  function fail() {
     if (finished) return;
     finished = true;
     image.dataset.state = 'error';
-    shell.querySelector('.thumb-skeleton').textContent = 'No preview';
+    const placeholder = shell.querySelector('.thumb-skeleton');
+    if (placeholder) placeholder.textContent = 'Preview unavailable';
     cleanup();
-  };
-  const capture = () => {
+  }
+  function capture() {
     if (finished || source.readyState < 2 || !source.videoWidth || !source.videoHeight) return;
+    if (targetTime > 0 && source.currentTime + 0.1 < targetTime) return;
     try {
       const scale = Math.min(1, 720 / source.videoWidth);
       const canvas = document.createElement('canvas');
       canvas.width = Math.round(source.videoWidth * scale);
       canvas.height = Math.round(source.videoHeight * scale);
-      canvas.getContext('2d').drawImage(source, 0, 0, canvas.width, canvas.height);
-      image.src = canvas.toDataURL('image/jpeg', 0.72);
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('Canvas is unavailable.');
+      context.drawImage(source, 0, 0, canvas.width, canvas.height);
+      image.src = canvas.toDataURL('image/jpeg', 0.74);
       image.dataset.state = 'ready';
       shell.classList.add('is-ready');
       finished = true;
     } catch {
       fail();
     } finally {
-      cleanup();
+      if (finished) cleanup();
     }
-  };
+  }
 
   source.addEventListener('loadedmetadata', () => {
-    if (source.duration > 0.15)
-      source.currentTime = Math.min(0.8, source.duration * 0.12);
-    else
-      capture();
-  }, { once: true });
-  source.addEventListener('seeked', capture, { once: true });
-  source.addEventListener('error', fail, { once: true });
+    if (Number.isFinite(source.duration) && source.duration > 0.25) {
+      targetTime = Math.min(0.8, source.duration * 0.12);
+      try { source.currentTime = targetTime; } catch { targetTime = 0; }
+    }
+    capture();
+  });
+  source.addEventListener('loadeddata', capture);
+  source.addEventListener('seeked', capture);
+  source.addEventListener('error', fail);
   source.src = url;
   source.load();
 }
