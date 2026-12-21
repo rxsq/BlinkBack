@@ -102,12 +102,25 @@ sealed class BackupManager
             if (!expected.TryGetValue(relative, out var entry))
                 throw new InvalidOperationException("A clip was added or changed after backup. Create a fresh backup before erasing.");
 
-            await using var stream = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read,
+            var archivedRelative = relative.Replace('/', Path.DirectorySeparatorChar);
+            var archivedPath = Path.GetFullPath(Path.Combine(backup, "blink", archivedRelative));
+            var archiveRoot = EnsureTrailingSeparator(Path.GetFullPath(Path.Combine(backup, "blink")));
+            if (!archivedPath.StartsWith(archiveRoot, StringComparison.OrdinalIgnoreCase) || !File.Exists(archivedPath))
+                throw new InvalidOperationException("A clip is missing from the PC backup. Nothing was erased.");
+
+            var sourceInfo = new FileInfo(sourcePath);
+            var archiveInfo = new FileInfo(archivedPath);
+            if (sourceInfo.Length != entry.Length || archiveInfo.Length != entry.Length)
+                throw new InvalidOperationException("A clip changed or is missing from the backup. Create a fresh backup before erasing.");
+
+            await using var sourceStream = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read,
                 BufferSize, FileOptions.Asynchronous | FileOptions.SequentialScan);
-            if (stream.Length != entry.Length)
-                throw new InvalidOperationException("A clip changed after backup. Create a fresh backup before erasing.");
-            var hash = Convert.ToHexString(await SHA256.HashDataAsync(stream));
-            if (!string.Equals(hash, entry.Sha256, StringComparison.OrdinalIgnoreCase))
+            var sourceHash = Convert.ToHexString(await SHA256.HashDataAsync(sourceStream));
+            await using var archiveStream = new FileStream(archivedPath, FileMode.Open, FileAccess.Read, FileShare.Read,
+                BufferSize, FileOptions.Asynchronous | FileOptions.SequentialScan);
+            var archiveHash = Convert.ToHexString(await SHA256.HashDataAsync(archiveStream));
+            if (!string.Equals(sourceHash, entry.Sha256, StringComparison.OrdinalIgnoreCase) ||
+                !string.Equals(archiveHash, entry.Sha256, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("A clip failed the backup check. Nothing was erased; create a fresh backup.");
         }
 
