@@ -111,6 +111,18 @@ sealed class BlinkClipIndex
         }
     }
 
+    public TimelineResult GetTimeline(string date, string? camera)
+    {
+        lock (_gate)
+        {
+            var events = _clips.Where(clip =>
+                    clip.RecordedAtUtc.ToLocalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) == date &&
+                    (string.IsNullOrWhiteSpace(camera) || string.Equals(clip.Camera, camera, StringComparison.OrdinalIgnoreCase)))
+                .ToArray();
+            return new TimelineResult(date, events.Length, events);
+        }
+    }
+
     public string? GetFilePath(Guid id)
     {
         lock (_gate)
@@ -172,3 +184,5 @@ record ScanResult(bool Success, string? Error, string? Folder, int TotalCount, i
 {
     public static ScanResult Failed(string error) => new(false, error, null, 0, 1, 48, 1, [], [], []);
 }
+
+record TimelineResult(string Date, int TotalCount, ClipItem[] Events);
