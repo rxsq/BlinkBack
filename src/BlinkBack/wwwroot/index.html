@@ -45,9 +45,15 @@
             <select id="date"><option value="">All dates</option></select>
           </label>
         </div>
-        <div class="result-summary">
-          <strong id="resultCount">0 clips</strong>
-          <span>Newest first</span>
+        <div class="result-tools">
+          <div class="result-summary">
+            <strong id="resultCount">0 events</strong>
+            <span>Motion events · newest first</span>
+          </div>
+          <div class="view-switch" role="group" aria-label="Timeline layout">
+            <button class="view-button active" id="feedView" type="button" aria-pressed="true">Feed</button>
+            <button class="view-button" id="gridView" type="button" aria-pressed="false">Grid</button>
+          </div>
         </div>
       </div>
 
