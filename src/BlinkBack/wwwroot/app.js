@@ -54,6 +54,8 @@ document.querySelector('#clearTime').addEventListener('click', clearTimeRange);
 document.querySelector('#zoomIn').addEventListener('click', () => zoomTimeline(0.5));
 document.querySelector('#zoomOut').addEventListener('click', () => zoomTimeline(2));
 document.querySelector('#resetZoom').addEventListener('click', resetZoom);
+document.querySelector('#panEarlier').addEventListener('click', () => panTimeline(-1));
+document.querySelector('#panLater').addEventListener('click', () => panTimeline(1));
 document.querySelector('#previousEvent').addEventListener('click', () => selectEvent(selectedEventIndex + 1, true));
 document.querySelector('#nextEvent').addEventListener('click', () => selectEvent(selectedEventIndex - 1, true));
 document.querySelector('#previousList').addEventListener('click', () => changeListPage(-1));
@@ -384,6 +386,17 @@ function resetZoom() {
   viewEnd = 1440;
   drawTimeline();
 }
+function panTimeline(direction) {
+  const range = viewEnd - viewStart;
+  if (range >= 1440) return;
+  let start = viewStart + direction * range * 0.5;
+  let end = viewEnd + direction * range * 0.5;
+  if (start < 0) { end -= start; start = 0; }
+  if (end > 1440) { start -= end - 1440; end = 1440; }
+  viewStart = Math.max(0, start);
+  viewEnd = Math.min(1440, end);
+  drawTimeline();
+}
 function parseTime(value) {
   if (!value) return null;
   const parts = value.split(':').map(Number);
@@ -503,40 +516,184 @@ function drawTimeline() {
   timelineCanvas.width = Math.round(bounds.width * ratio);
   timelineCanvas.height = Math.round(74 * ratio);
   const context = timelineCanvas.getContext('2d');
-  context.scale(ratio, ratio);
+  context.setTransform(ratio, 0, 0, ratio, 0, 0);
   const width = bounds.width;
+  const range = Math.max(1, viewEnd - viewStart);
   context.clearRect(0, 0, width, 74);
   context.fillStyle = '#11161d';
   context.fillRect(0, 8, width, 48);
-  for (let hour = 0; hour <= 24; hour += 3) {
-    const x = width * hour / 24;
+
+  const step = range <= 90 ? 15 : range <= 180 ? 30 : range <= 360 ? 60 : range <= 720 ? 120 : 180;
+  const labels = [];
+  for (let minute = Math.ceil(viewStart / step) * step; minute <= viewEnd; minute += step) {
+    const x = width * (minute - viewStart) / range;
     context.strokeStyle = '#303a47';
+    context.lineWidth = 1;
     context.beginPath();
     context.moveTo(x, 8);
     context.lineTo(x, 56);
     context.stroke();
+    labels.push({ minute, position: Math.max(0, Math.min(100, (minute - viewStart) / range * 100)) });
   }
+  renderTimelineLabels(labels);
+
   const byMinute = new Map();
   for (const event of timelineEvents) {
-    const date = new Date(event.recordedAtUtc);
-    const minute = date.getHours() * 60 + date.getMinutes();
+    const minute = minuteOfDay(new Date(event.recordedAtUtc));
+    if (minute < viewStart || minute > viewEnd) continue;
     byMinute.set(minute, (byMinute.get(minute) || 0) + 1);
   }
   for (const [minute, count] of byMinute) {
-    const x = width * minute / 1440;
+    const x = width * (minute - viewStart) / range;
     const barHeight = Math.min(38, 9 + Math.log2(count + 1) * 8);
-    context.fillStyle = '#83a8fa';
-    context.fillRect(x, 54 - barHeight, Math.max(2, width / 1440 * 2.4), barHeight);
+    context.fillStyle = '#8eaff7';
+    context.fillRect(x, 54 - barHeight, Math.max(2, width / range * 2.4), barHeight);
   }
+
+  if (dragAnchor !== null && dragCurrent !== null) {
+    const left = Math.min(dragAnchor, dragCurrent);
+    const right = Math.max(dragAnchor, dragCurrent);
+    context.fillStyle = '#d9e5ff45';
+    context.fillRect(width * (left - viewStart) / range, 8,
+      Math.max(1, width * (right - left) / range), 48);
+  }
+
   if (selectedEventIndex >= 0 && timelineEvents[selectedEventIndex]) {
-    const selected = new Date(timelineEvents[selectedEventIndex].recordedAtUtc);
-    const x = width * (selected.getHours() * 60 + selected.getMinutes()) / 1440;
-    context.strokeStyle = '#f3f6fb';
-    context.lineWidth = 2;
-    context.beginPath();
-    context.moveTo(x, 4);
-    context.lineTo(x, 60);
-    context.stroke();
+    const minute = minuteOfDay(new Date(timelineEvents[selectedEventIndex].recordedAtUtc));
+    if (minute >= viewStart && minute <= viewEnd) {
+      const x = width * (minute - viewStart) / range;
+      context.strokeStyle = '#f4f7fb';
+      context.lineWidth = 2;
+      context.beginPath();
+      context.moveTo(x, 4);
+      context.lineTo(x, 60);
+      context.stroke();
+    }
   }
+
+  zoomLabel.textContent = range >= 1440 ? '24 hours' : range >= 60
+    ? (range / 60).toFixed(range % 60 ? 1 : 0) + ' hours'
+    : Math.round(range) + ' min';
+}
+
+function renderTimelineLabels(labels) {
+  timelineHours.replaceChildren();
+  for (const tick of labels) {
+    const label = document.createElement('span');
+    label.style.left = tick.position + '%';
+    label.textContent = formatClock(tick.minute);
+    timelineHours.append(label);
+  }
+}
+
+function beginTimelineDrag(event) {
+  if (!timelineEvents.length) return;
+  timelineCanvas.setPointerCapture(event.pointerId);
+  dragAnchor = minuteAtPointer(event);
+  dragCurrent = dragAnchor;
+}
+function moveTimelineDrag(event) {
+  if (dragAnchor === null) return;
+  dragCurrent = minuteAtPointer(event);
+  drawTimeline();
+}
+function endTimelineDrag(event) {
+  if (dragAnchor === null) return;
+  const start = Math.min(dragAnchor, minuteAtPointer(event));
+  const end = Math.max(dragAnchor, minuteAtPointer(event));
+  dragAnchor = null;
+  dragCurrent = null;
+  if (end - start >= 5) {
+    ignoreTimelineClick = true;
+    timeFrom.value = formatTimeInput(start);
+    timeTo.value = formatTimeInput(Math.min(1439, end));
+    viewStart = start;
+    viewEnd = Math.max(start + 5, end);
+    applyTimeRange(true);
+  } else {
+    drawTimeline();
+  }
+}
+function cancelTimelineDrag() {
+  dragAnchor = null;
+  dragCurrent = null;
+  drawTimeline();
+}
+function jumpFromTimeline(event) {
+  if (ignoreTimelineClick) {
+    ignoreTimelineClick = false;
+    return;
+  }
+  if (!timelineEvents.length) return;
+  const clickedMinute = minuteAtPointer(event);
+  let nearestIndex = -1;
+  let nearestDistance = Infinity;
+  for (let index = 0; index < timelineEvents.length; index++) {
+    const minute = minuteOfDay(new Date(timelineEvents[index].recordedAtUtc));
+    if (minute < viewStart || minute > viewEnd) continue;
+    const distance = Math.abs(minute - clickedMinute);
+    if (distance < nearestDistance) {
+      nearestDistance = distance;
+      nearestIndex = index;
+    }
+  }
+  if (nearestIndex >= 0) selectEvent(nearestIndex, true);
+}
+function minuteAtPointer(event) {
+  const bounds = timelineCanvas.getBoundingClientRect();
+  const fraction = Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width));
+  return Math.round(viewStart + fraction * (viewEnd - viewStart));
+}
+function zoomTimeline(factor) {
+  const oldRange = viewEnd - viewStart;
+  const newRange = Math.max(10, Math.min(1440, oldRange * factor));
+  const selected = selectedEventIndex >= 0 && timelineEvents[selectedEventIndex]
+    ? minuteOfDay(new Date(timelineEvents[selectedEventIndex].recordedAtUtc))
+    : (viewStart + viewEnd) / 2;
+  const anchor = Math.max(viewStart, Math.min(viewEnd, selected));
+  const ratio = (anchor - viewStart) / oldRange;
+  let start = anchor - newRange * ratio;
+  let end = start + newRange;
+  if (start < 0) { end -= start; start = 0; }
+  if (end > 1440) { start -= end - 1440; end = 1440; }
+  viewStart = Math.max(0, start);
+  viewEnd = Math.min(1440, end);
+  drawTimeline();
+}
+function resetZoom() {
+  viewStart = 0;
+  viewEnd = 1440;
+  drawTimeline();
+}
+function panTimeline(direction) {
+  const range = viewEnd - viewStart;
+  if (range >= 1440) return;
+  let start = viewStart + direction * range * 0.5;
+  let end = viewEnd + direction * range * 0.5;
+  if (start < 0) { end -= start; start = 0; }
+  if (end > 1440) { start -= end - 1440; end = 1440; }
+  viewStart = Math.max(0, start);
+  viewEnd = Math.min(1440, end);
+  drawTimeline();
+}
+function parseTime(value) {
+  if (!value) return null;
+  const parts = value.split(':').map(Number);
+  if (parts.length !== 2 || !Number.isFinite(parts[0]) || !Number.isFinite(parts[1])) return null;
+  return parts[0] * 60 + parts[1];
+}
+function minuteOfDay(date) {
+  return date.getHours() * 60 + date.getMinutes();
+}
+function formatTimeInput(minute) {
+  const safeMinute = Math.max(0, Math.min(1439, Math.round(minute)));
+  return String(Math.floor(safeMinute / 60)).padStart(2, '0') + ':' + String(safeMinute % 60).padStart(2, '0');
+}
+function formatClock(minute) {
+  const safeMinute = Math.max(0, Math.min(1440, minute));
+  const hours = Math.floor(safeMinute / 60) % 24;
+  const minutes = safeMinute % 60;
+  const displayHour = hours % 12 || 12;
+  return displayHour + (minutes ? ':' + String(minutes).padStart(2, '0') : '') + (hours < 12 ? ' AM' : ' PM');
 }
 findDrive();
